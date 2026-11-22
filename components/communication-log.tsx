@@ -181,14 +181,14 @@ export function CommunicationLog({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search emails..."
-              className="h-9 pl-9 text-sm"
+              className="h-11 pl-9 sm:h-9"
             />
           </div>
           <Select
             value={filter}
             onValueChange={(v) => setFilter(v as EmailStatus | 'All')}
           >
-            <SelectTrigger className="h-9 w-[130px] text-sm">
+            <SelectTrigger className="h-11 w-[118px] sm:h-9 sm:w-[130px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -274,7 +274,7 @@ export function CommunicationLog({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-5 px-1.5 text-xs text-destructive hover:text-destructive"
+                              className="h-9 px-2 text-xs text-destructive hover:text-destructive sm:h-6"
                               onClick={() => onRetry(log)}
                             >
                               <RotateCw className="mr-1 h-3 w-3" />

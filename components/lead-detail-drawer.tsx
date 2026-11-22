@@ -128,8 +128,8 @@ export function LeadDetailDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md overflow-y-auto">
-        <SheetHeader>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetHeader className="sticky top-0 z-10 -mx-4 -mt-4 border-b border-border/40 bg-background/95 px-4 py-3 pr-12 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6 sm:py-4">
           <SheetTitle className="flex items-center gap-3">
             <div
               className={cn(
@@ -151,7 +151,7 @@ export function LeadDetailDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-6 px-4 pb-8">
+        <div className="space-y-5 pb-8 pt-5 sm:space-y-6">
           {/* Status section */}
           <div className="space-y-3">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -163,7 +163,7 @@ export function LeadDetailDrawer({
                 variant="ghost"
                 size="sm"
                 onClick={() => onCycleStatus(lead.id)}
-                className="h-7 px-2 text-xs"
+                className="h-10 px-2 text-xs sm:h-7"
               >
                 Advance
                 <ArrowRight className="ml-1 h-3 w-3" />
@@ -175,7 +175,7 @@ export function LeadDetailDrawer({
                   key={s}
                   variant={s === lead.status ? 'default' : 'outline'}
                   size="sm"
-                  className="flex-1 text-xs"
+                  className="h-10 flex-1 text-xs sm:h-8"
                   onClick={() => onSetStatus(lead.id, s)}
                 >
                   {s}
@@ -221,17 +221,18 @@ export function LeadDetailDrawer({
               onChange={(e) => setFollowUpNote(e.target.value)}
               placeholder="e.g. Send pricing deck and schedule a call"
               rows={2}
-              className="text-sm"
+              className="text-base sm:text-sm"
             />
             <div className="flex gap-2">
               <Input
                 type="date"
                 value={followUpDate}
                 onChange={(e) => setFollowUpDate(e.target.value)}
-                className="h-9 flex-1 text-sm"
+                className="h-11 min-w-0 flex-1 text-base sm:h-9 sm:text-sm"
               />
               <Button
                 size="sm"
+                className="h-10 shrink-0 sm:h-9"
                 onClick={() =>
                   onUpdateFollowUp(lead.id, followUpNote, followUpDate || null)
                 }
@@ -247,6 +248,7 @@ export function LeadDetailDrawer({
             <Button
               variant="outline"
               size="sm"
+              className="h-11 sm:h-9"
               onClick={() => onGenerateQr(lead)}
             >
               <QrCode className="mr-1.5 h-4 w-4" />
@@ -255,6 +257,7 @@ export function LeadDetailDrawer({
             <Button
               variant="outline"
               size="sm"
+              className="h-11 sm:h-9"
               onClick={() => {
                 if (
                   confirm(

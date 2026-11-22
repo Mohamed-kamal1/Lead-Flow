@@ -112,15 +112,15 @@ export function QrTicketDialog({
             </div>
 
             <div className="grid w-full grid-cols-2 gap-2">
-              <Button variant="outline" onClick={handleCopy}>
+              <Button variant="outline" className="h-10" onClick={handleCopy}>
                 <Copy className="mr-1.5 h-4 w-4" />
                 Copy link
               </Button>
-              <Button variant="outline" onClick={handlePrint}>
+              <Button variant="outline" className="h-10" onClick={handlePrint}>
                 <Printer className="mr-1.5 h-4 w-4" />
                 Print badge
               </Button>
-              <Button className="col-span-2" onClick={handleDownload}>
+              <Button className="col-span-2 h-10" onClick={handleDownload}>
                 <Download className="mr-1.5 h-4 w-4" />
                 Download PNG
               </Button>
@@ -128,7 +128,7 @@ export function QrTicketDialog({
                 href={payload}
                 target="_blank"
                 rel="noreferrer"
-                className="col-span-2 inline-flex h-9 items-center justify-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                className="col-span-2 inline-flex h-10 items-center justify-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
               >
                 <ExternalLink className="mr-1.5 h-4 w-4" />
                 Open attendee ticket page

@@ -169,6 +169,7 @@ function Section({
               <Button
                 variant="ghost"
                 size="sm"
+                className="h-10 shrink-0 sm:h-9"
                 onClick={() => onClearFollowUp(lead.id)}
                 title="Mark follow-up complete"
               >

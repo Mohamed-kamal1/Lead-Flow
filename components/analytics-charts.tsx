@@ -113,7 +113,7 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Leads Over Time */}
         <Card className="border-border/60 shadow-sm">
-          <CardHeader className="pb-2">
+          <CardHeader className="px-4 pb-2 pt-4 sm:px-6 sm:pt-6">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-info/10">
@@ -125,7 +125,7 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
                 <Button
                   variant={timeRange === 'all' ? 'secondary' : 'ghost'}
                   size="sm"
-                  className="h-7 px-2.5 text-xs"
+                  className="h-8 px-2.5 text-xs"
                   onClick={() => setTimeRange('all')}
                 >
                   All
@@ -133,7 +133,7 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
                 <Button
                   variant={timeRange === '7d' ? 'secondary' : 'ghost'}
                   size="sm"
-                  className="h-7 px-2.5 text-xs"
+                  className="h-8 px-2.5 text-xs"
                   onClick={() => setTimeRange('7d')}
                 >
                   7d
@@ -146,9 +146,10 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
               </p>
             )}
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3 pb-4 pt-0 sm:px-6 sm:pb-6">
             {hasData && leadsOverTime.length > 0 ? (
-              <ResponsiveContainer width="100%" height={200}>
+              <div className="h-[180px] sm:h-[200px]">
+              <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={leadsOverTime} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="leadsGradient" x1="0" y1="0" x2="0" y2="1">
@@ -204,8 +205,9 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
                   />
                 </AreaChart>
               </ResponsiveContainer>
+              </div>
             ) : (
-              <div className="flex h-[200px] flex-col items-center justify-center gap-3 text-muted-foreground">
+              <div className="flex h-[180px] flex-col items-center justify-center gap-3 text-muted-foreground sm:h-[200px]">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                   <TrendingUp className="h-6 w-6 text-muted-foreground/40" />
                 </div>
@@ -217,7 +219,7 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
 
         {/* Status Funnel */}
         <Card className="border-border/60 shadow-sm">
-          <CardHeader className="pb-2">
+          <CardHeader className="px-4 pb-2 pt-4 sm:px-6 sm:pt-6">
             <CardTitle className="flex items-center gap-2 text-base">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-success/10">
                 <Filter className="h-3.5 w-3.5 text-success" />
@@ -230,9 +232,10 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
               </p>
             )}
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3 pb-4 pt-0 sm:px-6 sm:pb-6">
             {hasData ? (
-              <ResponsiveContainer width="100%" height={200}>
+              <div className="h-[180px] sm:h-[200px]">
+              <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={statusFunnel} margin={{ top: 20, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
@@ -271,8 +274,9 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
+              </div>
             ) : (
-              <div className="flex h-[200px] flex-col items-center justify-center gap-3 text-muted-foreground">
+              <div className="flex h-[180px] flex-col items-center justify-center gap-3 text-muted-foreground sm:h-[200px]">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
                   <BarChart3 className="h-6 w-6 text-muted-foreground/40" />
                 </div>
@@ -286,7 +290,7 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
       {/* Company Distribution */}
       {hasData && companyDist.length > 0 && (
         <Card className="border-border/60 shadow-sm">
-          <CardHeader className="pb-2">
+          <CardHeader className="px-4 pb-2 pt-4 sm:px-6 sm:pt-6">
             <CardTitle className="flex items-center gap-2 text-base">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-chart-1/10">
                 <Building2 className="h-3.5 w-3.5" style={{ color: 'var(--chart-1)' }} />
@@ -294,9 +298,10 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
               Company Distribution
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3 pb-4 pt-0 sm:px-6 sm:pb-6">
             <div className="flex flex-col items-center gap-4 sm:flex-row">
-              <ResponsiveContainer width="100%" height={180} className="sm:max-w-[240px]">
+              <div className="h-[168px] w-full sm:h-[180px] sm:max-w-[240px]">
+              <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={companyDist}
@@ -325,7 +330,8 @@ export function AnalyticsCharts({ leads }: AnalyticsChartsProps) {
                   />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="flex-1 space-y-2">
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
                 {companyDist.map((c, idx) => (
                   <div key={c.name} className="flex items-center gap-2.5">
                     <div

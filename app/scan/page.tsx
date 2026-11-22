@@ -317,9 +317,9 @@ export default function ScanPage() {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-border/40 glass">
-        <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4">
-          <Link href="/">
-            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full">
+        <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-3 sm:px-4">
+          <Link href="/" aria-label="Back to LeadFlow">
+            <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
@@ -334,10 +334,10 @@ export default function ScanPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-2xl space-y-4 px-3 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-4 sm:space-y-6 sm:px-4 sm:py-6">
         <div className="grid grid-cols-2 gap-4">
           <Card className="border-border/60 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
-            <CardContent className="flex items-center gap-3 p-4">
+            <CardContent className="flex items-center gap-3 p-3 sm:p-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-success/10">
                 <CheckCircle2 className="h-5 w-5 text-success" />
               </div>
@@ -350,7 +350,7 @@ export default function ScanPage() {
             </CardContent>
           </Card>
           <Card className="border-border/60 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
-            <CardContent className="flex items-center gap-3 p-4">
+            <CardContent className="flex items-center gap-3 p-3 sm:p-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-info/10">
                 <Users className="h-5 w-5 text-info" />
               </div>
@@ -366,7 +366,7 @@ export default function ScanPage() {
 
         {result.status === 'idle' && (
           <Card className="border-border/60 shadow-sm animate-scale-in">
-            <CardContent className="flex flex-col items-center gap-6 p-8 text-center">
+            <CardContent className="flex flex-col items-center gap-5 p-6 text-center sm:gap-6 sm:p-8">
               <div className="relative">
                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-info/10">
                   <ScanLine className="h-10 w-10 text-info" />
@@ -380,7 +380,7 @@ export default function ScanPage() {
                   restarts automatically so the next attendee is ready.
                 </p>
               </div>
-              <Button size="lg" onClick={() => void startCamera()} className="w-full max-w-xs">
+              <Button size="lg" onClick={() => void startCamera()} className="h-12 w-full max-w-xs">
                 <Camera className="mr-2 h-5 w-5" />
                 Start scanning
               </Button>
@@ -399,7 +399,7 @@ export default function ScanPage() {
 
         {showCamera && result.status !== 'success' && result.status !== 'error' && (
           <Card className="border-border/60 shadow-sm">
-            <CardContent className="flex flex-col items-center gap-4 p-6">
+            <CardContent className="flex flex-col items-center gap-4 p-4 sm:p-6">
               <div className="w-full overflow-hidden rounded-xl">
                 <div id={containerId} className="w-full" />
               </div>
@@ -430,7 +430,7 @@ export default function ScanPage() {
 
         {result.status === 'success' && result.lead && (
           <Card className="border-success/40 shadow-sm animate-scale-in">
-            <CardContent className="p-6">
+            <CardContent className="p-5 sm:p-6">
               <div className="mb-4 flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-success/15">
                   <CheckCircle2 className="h-6 w-6 text-success" />
@@ -525,10 +525,16 @@ export default function ScanPage() {
                   value={manualQuery}
                   onChange={(e) => setManualQuery(e.target.value)}
                   placeholder="Name, email, or company..."
-                  className="pl-9"
+                  className="h-11 pl-9"
                 />
               </div>
-              <Button type="submit" variant="outline" disabled={manualSearching}>
+              <Button
+                type="submit"
+                variant="outline"
+                className="h-11 w-11 p-0"
+                aria-label="Search leads"
+                disabled={manualSearching}
+              >
                 {manualSearching ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
@@ -552,6 +558,7 @@ export default function ScanPage() {
                     <StatusBadge status={lead.status} />
                     <Button
                       size="sm"
+                      className="h-10 shrink-0"
                       onClick={() => void handleManualCheckIn(lead.id)}
                     >
                       Check in

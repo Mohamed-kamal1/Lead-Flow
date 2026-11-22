@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Mail,
   X,
+  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -264,13 +265,13 @@ export function LeadTable({
       )}
 
       {/* Status filter chips */}
-      <div className="flex flex-wrap gap-2">
+      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         {statusChips.map((s) => (
           <button
             key={s}
             onClick={() => setStatusFilter(s)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all sm:py-1',
               STATUS_CHIP_STYLES[s],
               statusFilter === s
                 ? 'ring-2 ring-offset-2 ring-offset-background ring-foreground/20'
@@ -297,14 +298,14 @@ export function LeadTable({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search leads..."
-              className="pl-9"
+              className="h-11 pl-9 sm:h-10"
             />
           </div>
           <Select
             value={companyFilter}
             onValueChange={setCompanyFilter}
           >
-            <SelectTrigger className="w-full sm:w-[160px]">
+            <SelectTrigger className="h-11 w-full sm:h-10 sm:w-[160px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -317,9 +318,9 @@ export function LeadTable({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={onExportCsv}>
-            <Download className="mr-1.5 h-4 w-4" />
+        <div className="grid grid-cols-4 gap-2 sm:flex sm:items-center">
+          <Button variant="outline" size="sm" className="h-11 px-0 sm:h-9 sm:px-3" onClick={onExportCsv} title="Export CSV">
+            <Download className="h-4 w-4 sm:mr-1.5" />
             <span className="hidden sm:inline">Export</span>
           </Button>
           <label className="inline-flex">
@@ -333,34 +334,133 @@ export function LeadTable({
                 e.target.value = '';
               }}
             />
-            <span className="inline-flex h-9 cursor-pointer items-center rounded-md border border-input bg-background px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground">
-              <Upload className="mr-1.5 h-4 w-4" />
+            <span className="inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-md border border-input bg-background text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground sm:h-9 sm:w-auto sm:px-3">
+              <Upload className="h-4 w-4 sm:mr-1.5" />
               <span className="hidden sm:inline">Import</span>
             </span>
           </label>
           <Button
             variant="outline"
             size="sm"
+            className="h-11 px-0 sm:h-9 sm:px-3"
             onClick={onOpenBulkEmail}
             disabled={selectedIds.length === 0}
+            title="Bulk email"
           >
-            <Send className="mr-1.5 h-4 w-4" />
+            <Send className="h-4 w-4 sm:mr-1.5" />
             <span className="hidden sm:inline">Bulk email</span>
             {selectedIds.length > 0 && (
-              <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
+              <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">
                 {selectedIds.length}
               </span>
             )}
           </Button>
-          <Button size="sm" onClick={onOpenAddLead}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            Add lead
+          <Button size="sm" className="h-11 px-0 sm:h-9 sm:px-3" onClick={onOpenAddLead} title="Add lead">
+            <Plus className="h-4 w-4 sm:mr-1.5" />
+            <span className="hidden sm:inline">Add lead</span>
           </Button>
         </div>
       </div>
 
+      {/* Mobile lead cards */}
+      <div className="space-y-2 sm:hidden">
+        {paginated.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border/60 py-12 text-center text-muted-foreground">
+            <Users className="h-8 w-8 opacity-40" />
+            <p className="text-sm">No leads match your filters</p>
+          </div>
+        ) : (
+          paginated.map((lead) => {
+            const selected = selectedIds.includes(lead.id);
+            const lastContacted = lastContactedMap.get(lead.id);
+            return (
+              <div
+                key={lead.id}
+                className={cn(
+                  'rounded-xl border border-border/60 bg-card transition-colors',
+                  selected && 'border-info/50 bg-info/5'
+                )}
+              >
+                <div className="flex items-start gap-2 p-3">
+                  <div className="pt-0.5">
+                    <Checkbox
+                      checked={selected}
+                      onCheckedChange={() => toggleOne(lead.id)}
+                      aria-label={`Select ${lead.name}`}
+                      className="h-5 w-5"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRowClick(lead)}
+                    className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                  >
+                    <div
+                      className={cn(
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                        avatarColor(lead.name)
+                      )}
+                    >
+                      {initials(lead.name)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{lead.name}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {lead.company}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {lead.email}
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onCycleStatus(lead.id)}
+                    className="shrink-0 rounded-full p-1"
+                    title="Tap to advance status"
+                  >
+                    <StatusBadge status={lead.status} />
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 border-t border-border/60 px-3 py-2">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {relativeDate(lead.created_at)}
+                    </span>
+                    {lead.qr_generated ? (
+                      <span className="inline-flex items-center gap-1 text-success">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Ticket ready
+                      </span>
+                    ) : (
+                      <span>Ticket pending</span>
+                    )}
+                    {lastContacted && (
+                      <span className="inline-flex items-center gap-1">
+                        <Mail className="h-3 w-3" />
+                        Contacted {relativeDate(lastContacted)}
+                      </span>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 shrink-0 px-2 text-xs"
+                    onClick={() => onGenerateQr(lead)}
+                  >
+                    <QrCode className="mr-1 h-4 w-4" />
+                    Ticket
+                  </Button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
       {/* Table */}
-      <div className="overflow-hidden rounded-xl border border-border/60">
+      <div className="hidden overflow-hidden rounded-xl border border-border/60 sm:block">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">

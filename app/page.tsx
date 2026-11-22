@@ -189,11 +189,11 @@ export default function Home() {
     setCsvFile(null);
   };
 
-  const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'leads', label: 'Leads', icon: Table2 },
-    { id: 'communications', label: 'Communications', icon: Mail },
-    { id: 'followups', label: 'Follow-ups', icon: ClipboardList },
+  const tabs: { id: Tab; label: string; shortLabel: string; icon: typeof LayoutDashboard }[] = [
+    { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard },
+    { id: 'leads', label: 'Leads', shortLabel: 'Leads', icon: Table2 },
+    { id: 'communications', label: 'Communications', shortLabel: 'Comms', icon: Mail },
+    { id: 'followups', label: 'Follow-ups', shortLabel: 'Follow-ups', icon: ClipboardList },
   ];
 
   return (
@@ -205,23 +205,26 @@ export default function Home() {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-border/40 glass">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-foreground text-background shadow-sm">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-background shadow-sm">
               <Workflow className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-base font-semibold leading-none tracking-tight">
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold leading-none tracking-tight">
                 LeadFlow
               </h1>
-              <p className="text-xs text-muted-foreground">
+              <p className="mt-1 truncate text-[11px] text-muted-foreground sm:text-xs">
                 Lead Management & QR Tickets
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link href="/scan">
-              <button className="group inline-flex h-9 items-center gap-1.5 rounded-full border border-input bg-background px-3 text-sm font-medium transition-all hover:border-info/40 hover:bg-info/5 hover:text-info">
+              <button
+                aria-label="Open check-in scanner"
+                className="group inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full border border-input bg-background text-sm font-medium transition-all hover:border-info/40 hover:bg-info/5 hover:text-info sm:h-9 sm:w-auto sm:px-3"
+              >
                 <ScanLine className="h-4 w-4 text-info transition-transform group-hover:scale-110" />
                 <span className="hidden sm:inline">Scanner</span>
               </button>
@@ -238,8 +241,8 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mb-6 flex items-center gap-1 rounded-xl bg-muted/40 p-1 w-fit">
+      <main className="mx-auto max-w-7xl px-3 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-4 sm:px-6 sm:py-6 lg:px-8">
+        <div className="no-scrollbar mb-4 flex w-full items-center gap-1 overflow-x-auto rounded-xl bg-muted/40 p-1 sm:mb-6 sm:w-fit">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
@@ -247,30 +250,31 @@ export default function Home() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all',
+                  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-all sm:py-1.5 sm:text-sm',
                   activeTab === tab.id
                     ? 'bg-card text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Icon className="h-4 w-4" />
-                {tab.label}
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">{tab.shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
               </button>
             );
           })}
         </div>
 
         {activeTab === 'overview' && (
-          <div className="space-y-6 animate-fade-in">
+          <div className="space-y-4 animate-fade-in sm:space-y-6">
             <StatsOverview stats={store.stats} sparkData={sparkData} />
             <AnalyticsCharts leads={store.leads} />
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <div className="lg:col-span-2">
-                <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+              <div className="order-2 min-w-0 lg:order-2 lg:col-span-2">
+                <div className="rounded-xl border border-border/60 bg-card p-3 shadow-sm sm:p-5">
                   <div className="mb-4">
-                    <h3 className="text-lg font-semibold">Lead Management</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Click a row for details. Click a status badge to advance it.
+                    <h3 className="text-base font-semibold sm:text-lg">Lead Management</h3>
+                    <p className="text-xs text-muted-foreground sm:text-sm">
+                      Click a lead for details. Tap a status badge to advance it.
                     </p>
                   </div>
                   {store.loading ? (
@@ -294,7 +298,7 @@ export default function Home() {
                   )}
                 </div>
               </div>
-              <div className="space-y-6 lg:col-span-1">
+              <div className="order-1 min-w-0 lg:order-1 lg:col-span-1">
                 <ActionCenter
                   leads={store.leads}
                   logs={store.logs}
@@ -302,6 +306,8 @@ export default function Home() {
                   onOpenLead={handleRowClick}
                   onClearFollowUp={(id) => void handleClearFollowUp(id)}
                 />
+              </div>
+              <div className="order-3 min-w-0 lg:order-3 lg:col-span-2">
                 <CommunicationLog
                   logs={store.logs}
                   dispatches={store.dispatches}
@@ -314,11 +320,11 @@ export default function Home() {
 
         {activeTab === 'leads' && (
           <div className="animate-fade-in">
-            <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
+            <div className="rounded-xl border border-border/60 bg-card p-3 shadow-sm sm:p-5">
               <div className="mb-4">
-                <h3 className="text-lg font-semibold">Lead Management</h3>
-                <p className="text-sm text-muted-foreground">
-                  Click a row for details. Click a status badge to advance it.
+                <h3 className="text-base font-semibold sm:text-lg">Lead Management</h3>
+                <p className="text-xs text-muted-foreground sm:text-sm">
+                  Click a lead for details. Tap a status badge to advance it.
                   Select rows to send ticket emails.
                 </p>
               </div>
@@ -359,9 +365,9 @@ export default function Home() {
 
         {activeTab === 'followups' && (
           <div className="max-w-3xl animate-fade-in">
-            <div className="mb-5">
-              <h3 className="text-lg font-semibold">Post-event follow-ups</h3>
-              <p className="text-sm text-muted-foreground">
+            <div className="mb-4 sm:mb-5">
+              <h3 className="text-base font-semibold sm:text-lg">Post-event follow-ups</h3>
+              <p className="text-xs text-muted-foreground sm:text-sm">
                 Notes and due dates captured while talking to leads at the event.
               </p>
             </div>

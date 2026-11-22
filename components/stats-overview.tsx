@@ -61,28 +61,34 @@ function StatCard({
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className={cn('absolute inset-x-0 top-0 h-1 transition-opacity duration-300 group-hover:opacity-80', barClass)} />
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{label}</p>
-            <p className="text-3xl font-semibold tracking-tight tabular-nums">
+      <CardContent className="p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 space-y-1">
+            <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
+              {label}
+            </p>
+            <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
               {value}
             </p>
             {sublabel && (
-              <p className="text-xs text-muted-foreground">{sublabel}</p>
+              <p className="truncate text-[11px] text-muted-foreground sm:text-xs">
+                {sublabel}
+              </p>
             )}
           </div>
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex shrink-0 flex-col items-end gap-2">
             <div
               className={cn(
-                'flex h-11 w-11 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110',
+                'flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110 sm:h-11 sm:w-11',
                 iconBgClass
               )}
             >
-              <Icon className={cn('h-5 w-5', accentClass)} />
+              <Icon className={cn('h-4 w-4 sm:h-5 sm:w-5', accentClass)} />
             </div>
             {sparkData && sparkColor && (
-              <Sparkline data={sparkData} color={sparkColor} />
+              <div className="hidden sm:block">
+                <Sparkline data={sparkData} color={sparkColor} />
+              </div>
             )}
           </div>
         </div>
@@ -112,7 +118,7 @@ interface StatsOverviewProps {
 
 export function StatsOverview({ stats, sparkData }: StatsOverviewProps) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <StatCard
         label="Total Leads"
         value={stats.total}

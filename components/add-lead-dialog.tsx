@@ -89,6 +89,7 @@ export function AddLeadDialog({ open, onOpenChange, onAdd }: AddLeadDialogProps)
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Jordan Avery"
+              className="h-11 sm:h-10"
               autoFocus
             />
           </div>
@@ -100,6 +101,7 @@ export function AddLeadDialog({ open, onOpenChange, onAdd }: AddLeadDialogProps)
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="jordan@company.com"
+              className="h-11 sm:h-10"
             />
           </div>
           <div className="space-y-2">
@@ -109,6 +111,7 @@ export function AddLeadDialog({ open, onOpenChange, onAdd }: AddLeadDialogProps)
               value={company}
               onChange={(e) => setCompany(e.target.value)}
               placeholder="Company name"
+              className="h-11 sm:h-10"
             />
           </div>
           <div className="space-y-2">
@@ -117,7 +120,7 @@ export function AddLeadDialog({ open, onOpenChange, onAdd }: AddLeadDialogProps)
               value={status}
               onValueChange={(v) => setStatus(v as LeadStatus)}
             >
-              <SelectTrigger id="lead-status">
+              <SelectTrigger id="lead-status" className="h-11 sm:h-10">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -131,11 +134,12 @@ export function AddLeadDialog({ open, onOpenChange, onAdd }: AddLeadDialogProps)
             <Button
               type="button"
               variant="outline"
+              className="h-10 sm:h-9"
               onClick={() => onOpenChange(false)}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" className="h-10 sm:h-9" disabled={submitting}>
               {submitting ? 'Adding...' : 'Add lead'}
             </Button>
           </DialogFooter>

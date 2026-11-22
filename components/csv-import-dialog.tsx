@@ -115,7 +115,7 @@ export function CsvImportDialog({
                 Columns: Name, Email, Company, and optional Status
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={downloadCsvTemplate}>
+            <Button variant="outline" size="sm" className="h-10 sm:h-9" onClick={downloadCsvTemplate}>
               <Download className="mr-1.5 h-4 w-4" />
               Download template
             </Button>
@@ -158,7 +158,7 @@ export function CsvImportDialog({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 text-xs"
+                      className="h-8 text-xs sm:h-7"
                       onClick={() => downloadImportIssues(errors)}
                     >
                       <Download className="mr-1 h-3.5 w-3.5" />
@@ -225,19 +225,21 @@ export function CsvImportDialog({
         <DialogFooter className="gap-2">
           <Button
             variant="outline"
+            className="h-10"
             onClick={() => onOpenChange(false)}
             disabled={importing}
           >
             Cancel
           </Button>
           {!file && (
-            <Button variant="outline" onClick={downloadCsvTemplate}>
+            <Button variant="outline" className="h-10" onClick={downloadCsvTemplate}>
               <Download className="mr-1.5 h-4 w-4" />
               Template
             </Button>
           )}
           {file && !parsing && (
             <Button
+              className="h-10"
               onClick={handleConfirm}
               disabled={analysis.ready.length === 0 || importing}
             >

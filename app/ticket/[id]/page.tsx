@@ -57,9 +57,9 @@ export default function TicketPage({ params }: TicketPageProps) {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-border/40 glass">
-        <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4">
-          <Link href="/">
-            <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full">
+        <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-3 sm:px-4">
+          <Link href="/" aria-label="Back to LeadFlow">
+            <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
@@ -86,7 +86,7 @@ export default function TicketPage({ params }: TicketPageProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-md px-4 py-8">
+      <main className="mx-auto max-w-md px-3 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-5 sm:px-4 sm:py-8">
         {loading ? (
           <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin" />
@@ -114,7 +114,7 @@ export default function TicketPage({ params }: TicketPageProps) {
               <p className="mt-0.5 text-xs opacity-70">{EVENT_TAGLINE}</p>
             </div>
 
-            <CardContent className="space-y-6 p-6">
+            <CardContent className="space-y-5 p-4 sm:space-y-6 sm:p-6">
               <div className="text-center">
                 <p className="text-2xl font-semibold tracking-tight">{lead.name}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{lead.company}</p>
@@ -125,7 +125,13 @@ export default function TicketPage({ params }: TicketPageProps) {
 
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/60 bg-muted/20 p-6">
                 <div className="rounded-xl bg-white p-3 shadow-sm">
-                  <QRCodeSVG value={ticketUrl} size={208} level="M" includeMargin={false} />
+                  <QRCodeSVG
+                    value={ticketUrl}
+                    size={208}
+                    level="M"
+                    includeMargin={false}
+                    className="h-[180px] w-[180px] sm:h-[208px] sm:w-[208px]"
+                  />
                 </div>
                 <p className="text-center text-sm font-medium">
                   Show this code at check-in
@@ -164,7 +170,7 @@ export default function TicketPage({ params }: TicketPageProps) {
 
               <Button
                 variant="outline"
-                className="w-full sm:hidden"
+                className="h-11 w-full sm:hidden"
                 onClick={() => window.print()}
               >
                 <Printer className="mr-1.5 h-4 w-4" />

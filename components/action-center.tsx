@@ -126,7 +126,7 @@ export function ActionCenter({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 px-2 text-xs"
+                        className="h-10 px-2 text-xs sm:h-7"
                         onClick={() => onClearFollowUp(lead.id)}
                       >
                         Done
@@ -137,7 +137,7 @@ export function ActionCenter({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="mt-2 w-full justify-between text-xs"
+                  className="mt-2 h-10 w-full justify-between text-xs"
                   onClick={() =>
                     onFocus({
                       label: 'Follow-ups due',
@@ -194,7 +194,7 @@ function ActionRow({
           <button
             key={lead.id}
             onClick={() => onOpenLead(lead)}
-            className="block w-full truncate px-1 text-left text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="block w-full truncate px-1 py-1 text-left text-xs text-muted-foreground transition-colors hover:text-foreground sm:py-0.5"
           >
             {lead.name} · {lead.company}
           </button>
@@ -206,7 +206,7 @@ function ActionRow({
       <Button
         variant="ghost"
         size="sm"
-        className="w-full justify-between text-xs"
+        className="h-10 w-full justify-between text-xs"
         onClick={() => onFocus({ label: title, ids: leads.map((l) => l.id) })}
       >
         View leads

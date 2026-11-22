@@ -222,7 +222,7 @@ export function BulkEmailDialog({
                   key={preset.id}
                   onClick={() => applyPreset(preset)}
                   className={cn(
-                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                    'rounded-full border px-3 py-2 text-xs font-medium transition-colors sm:py-1',
                     activePreset === preset.id
                       ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-border bg-background hover:bg-accent'
@@ -289,6 +289,7 @@ export function BulkEmailDialog({
           <Button
             type="button"
             variant="outline"
+            className="h-10"
             onClick={() => onOpenChange(false)}
             disabled={sending}
           >
@@ -296,6 +297,7 @@ export function BulkEmailDialog({
           </Button>
           <Button
             type="button"
+            className="h-10"
             onClick={() => void handleSend()}
             disabled={selectedLeads.length === 0 || sending}
           >
