@@ -10,8 +10,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Download, Ticket, Copy, Printer, BadgeCheck } from 'lucide-react';
+import { Download, Ticket, Copy, Printer, BadgeCheck, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { getTicketUrl } from '@/lib/ticket';
 import type { Lead } from '@/lib/types';
 
 interface QrTicketDialogProps {
@@ -19,19 +20,6 @@ interface QrTicketDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onGenerated: (leadId: string) => void;
-}
-
-const EVENT_BASE = 'https://leadflow.event/checkin';
-
-function buildPayload(lead: Lead): string {
-  const params = new URLSearchParams({
-    id: lead.id,
-    name: lead.name,
-    email: lead.email,
-    company: lead.company,
-    status: lead.status,
-  });
-  return `${EVENT_BASE}?${params.toString()}`;
 }
 
 function initials(name: string): string {
@@ -53,7 +41,7 @@ export function QrTicketDialog({
 
   if (!lead) return null;
 
-  const payload = buildPayload(lead);
+  const payload = getTicketUrl(lead);
 
   const handleDownload = () => {
     const canvas = canvasRef.current?.querySelector('canvas');
@@ -136,6 +124,15 @@ export function QrTicketDialog({
                 <Download className="mr-1.5 h-4 w-4" />
                 Download PNG
               </Button>
+              <a
+                href={payload}
+                target="_blank"
+                rel="noreferrer"
+                className="col-span-2 inline-flex h-9 items-center justify-center rounded-md text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              >
+                <ExternalLink className="mr-1.5 h-4 w-4" />
+                Open attendee ticket page
+              </a>
             </div>
           </div>
         </DialogContent>

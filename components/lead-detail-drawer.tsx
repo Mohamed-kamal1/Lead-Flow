@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -9,6 +9,8 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/status-badge';
 import {
   Mail,
@@ -22,6 +24,8 @@ import {
   Clock,
   Loader2,
   Send,
+  CalendarClock,
+  Save,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type {
@@ -91,6 +95,7 @@ interface LeadDetailDrawerProps {
   onSetStatus: (leadId: string, status: LeadStatus) => void;
   onGenerateQr: (lead: Lead) => void;
   onDeleteLead: (leadId: string) => void;
+  onUpdateFollowUp: (leadId: string, note: string, date: string | null) => void;
 }
 
 export function LeadDetailDrawer({
@@ -102,11 +107,20 @@ export function LeadDetailDrawer({
   onSetStatus,
   onGenerateQr,
   onDeleteLead,
+  onUpdateFollowUp,
 }: LeadDetailDrawerProps) {
   const leadLogs = useMemo(() => {
     if (!lead) return [];
     return logs.filter((l) => l.lead_id === lead.id);
   }, [lead, logs]);
+
+  const [followUpNote, setFollowUpNote] = useState('');
+  const [followUpDate, setFollowUpDate] = useState('');
+
+  useEffect(() => {
+    setFollowUpNote(lead?.follow_up_note ?? '');
+    setFollowUpDate(lead?.follow_up_date ?? '');
+  }, [lead?.id, lead?.follow_up_note, lead?.follow_up_date]);
 
   if (!lead) return null;
 
@@ -191,6 +205,40 @@ export function LeadDetailDrawer({
               <span className="text-muted-foreground">
                 QR {lead.qr_generated ? 'generated' : 'not generated'}
               </span>
+            </div>
+          </div>
+
+          {/* Follow-up */}
+          <div className="space-y-3 rounded-xl border border-border/60 bg-muted/30 p-4">
+            <div className="flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-warning" />
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Follow-up
+              </p>
+            </div>
+            <Textarea
+              value={followUpNote}
+              onChange={(e) => setFollowUpNote(e.target.value)}
+              placeholder="e.g. Send pricing deck and schedule a call"
+              rows={2}
+              className="text-sm"
+            />
+            <div className="flex gap-2">
+              <Input
+                type="date"
+                value={followUpDate}
+                onChange={(e) => setFollowUpDate(e.target.value)}
+                className="h-9 flex-1 text-sm"
+              />
+              <Button
+                size="sm"
+                onClick={() =>
+                  onUpdateFollowUp(lead.id, followUpNote, followUpDate || null)
+                }
+              >
+                <Save className="mr-1.5 h-4 w-4" />
+                Save
+              </Button>
             </div>
           </div>
 

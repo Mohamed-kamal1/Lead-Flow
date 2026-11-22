@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Mail,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,6 +40,7 @@ import {
 import { StatusBadge } from '@/components/status-badge';
 import { cn } from '@/lib/utils';
 import type { Lead, LeadStatus, CommunicationLogEntry } from '@/lib/types';
+import type { FocusFilter } from '@/components/action-center';
 
 type SortKey = 'name' | 'company' | 'status' | 'created_at';
 type SortDir = 'asc' | 'desc';
@@ -55,6 +57,8 @@ interface LeadTableProps {
   onImportCsv: (file: File) => void;
   onRowClick: (lead: Lead) => void;
   logs?: CommunicationLogEntry[];
+  focus?: FocusFilter | null;
+  onClearFocus?: () => void;
 }
 
 function formatDate(iso: string) {
@@ -123,6 +127,8 @@ export function LeadTable({
   onImportCsv,
   onRowClick,
   logs = [],
+  focus = null,
+  onClearFocus,
 }: LeadTableProps) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<LeadStatus | 'All'>('All');
@@ -169,7 +175,8 @@ export function LeadTable({
         statusFilter === 'All' || l.status === statusFilter;
       const matchesCompany =
         companyFilter === 'All' || l.company === companyFilter;
-      return matchesQuery && matchesStatus && matchesCompany;
+      const matchesFocus = !focus || focus.ids.includes(l.id);
+      return matchesQuery && matchesStatus && matchesCompany && matchesFocus;
     });
 
     result.sort((a, b) => {
@@ -184,7 +191,7 @@ export function LeadTable({
     });
 
     return result;
-  }, [leads, query, statusFilter, companyFilter, sortKey, sortDir]);
+  }, [leads, query, statusFilter, companyFilter, sortKey, sortDir, focus]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages - 1);
@@ -238,6 +245,24 @@ export function LeadTable({
 
   return (
     <div className="space-y-4">
+      {focus && (
+        <div className="flex items-center gap-2 rounded-lg border border-info/30 bg-info/5 px-3 py-2 text-xs text-info">
+          <span className="font-medium">Focused: {focus.label}</span>
+          <span className="text-muted-foreground">
+            {focus.ids.length} lead{focus.ids.length === 1 ? '' : 's'}
+          </span>
+          {onClearFocus && (
+            <button
+              onClick={onClearFocus}
+              className="ml-auto flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-info/10"
+            >
+              <X className="h-3.5 w-3.5" />
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Status filter chips */}
       <div className="flex flex-wrap gap-2">
         {statusChips.map((s) => (

@@ -124,8 +124,22 @@ export function useLeadStore() {
   }, []);
 
   const markQrGenerated = useCallback(async (leadId: string) => {
-    await supabase.from('leads').update({ qr_generated: true }).eq('id', leadId);
+    await supabase
+      .from('leads')
+      .update({ qr_generated: true, qr_generated_at: new Date().toISOString() })
+      .eq('id', leadId);
   }, []);
+
+  const updateLead = useCallback(
+    async (
+      leadId: string,
+      patch: Partial<Pick<Lead, 'follow_up_note' | 'follow_up_date' | 'status'>>
+    ) => {
+      const { error } = await supabase.from('leads').update(patch).eq('id', leadId);
+      if (error) throw error;
+    },
+    []
+  );
 
   const sendBulkEmail = useCallback(
     async (leadIds: string[], subject: string) => {
@@ -231,6 +245,7 @@ export function useLeadStore() {
     cycleStatus,
     setStatus,
     markQrGenerated,
+    updateLead,
     sendBulkEmail,
     importLeads,
     deleteLead,

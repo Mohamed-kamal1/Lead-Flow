@@ -16,16 +16,17 @@ import { Textarea } from '@/components/ui/textarea';
 import { Mail, Send, Loader2, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase-client';
+import { makeQrDataUrl } from '@/lib/qr-data-url';
+import { getTicketUrl } from '@/lib/ticket';
 import { cn } from '@/lib/utils';
 import type { Lead } from '@/lib/types';
-
-const EVENT_BASE = 'https://leadflow.event/checkin';
 
 interface BulkEmailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedLeads: Lead[];
   onSent: () => void;
+  onTicketSent: (leadId: string) => void;
 }
 
 interface EmailPreset {
@@ -40,52 +41,51 @@ const PRESETS: EmailPreset[] = [
     id: 'confirmation',
     label: 'Registration Confirmation',
     subject: 'Your registration is confirmed',
-    body: 'Hi {{name}},\n\nThank you for registering for LeadFlow Summit 2026. Your registration is now confirmed. You will receive your check-in QR ticket shortly.\n\nWe look forward to seeing you at the event.\n\n— The LeadFlow Team',
+    body: 'Hi {{name}},\n\nThank you for registering for LeadFlow Summit 2026. Your registration is now confirmed. Your QR ticket is below — save it to your phone and bring it to check-in.\n\nSee you there!\n\n— The LeadFlow Team',
   },
   {
     id: 'ticket',
     label: 'QR Ticket Delivery',
     subject: 'Your check-in QR ticket is ready',
-    body: 'Hi {{name}},\n\nThank you for registering. Your check-in QR ticket is attached below. We look forward to seeing you at the event.\n\n— The LeadFlow Team',
+    body: 'Hi {{name}},\n\nYour QR ticket for LeadFlow Summit 2026 is below. Scan it at the door for a fast check-in.\n\n— The LeadFlow Team',
   },
   {
     id: 'reminder',
     label: 'Event Reminder',
     subject: 'Reminder: LeadFlow Summit 2026 is coming up',
-    body: 'Hi {{name}},\n\nThis is a quick reminder that LeadFlow Summit 2026 is approaching. Please make sure to bring your QR ticket for check-in at the door.\n\nSee you soon!\n\n— The LeadFlow Team',
+    body: 'Hi {{name}},\n\nQuick reminder that LeadFlow Summit 2026 is approaching. Your QR ticket is below — bring it with you for express check-in.\n\nSee you soon!\n\n— The LeadFlow Team',
   },
 ];
 
-function buildPayload(lead: Lead): string {
-  const params = new URLSearchParams({
-    id: lead.id,
-    name: lead.name,
-    email: lead.email,
-    company: lead.company,
-    status: lead.status,
-  });
-  return `${EVENT_BASE}?${params.toString()}`;
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function bodyToHtml(body: string, lead: Lead): string {
-  return body
-    .replace(/{{name}}/g, lead.name)
-    .replace(/{{company}}/g, lead.company)
-    .replace(/{{email}}/g, lead.email)
+  return escapeHtml(body)
+    .replace(/{{name}}/g, escapeHtml(lead.name))
+    .replace(/{{company}}/g, escapeHtml(lead.company))
+    .replace(/{{email}}/g, escapeHtml(lead.email))
     .replace(/\n/g, '<br/>');
 }
+
+const SEND_CONCURRENCY = 5;
 
 export function BulkEmailDialog({
   open,
   onOpenChange,
   selectedLeads,
   onSent,
+  onTicketSent,
 }: BulkEmailDialogProps) {
-  const [subject, setSubject] = useState(
-    'Your event registration update'
-  );
+  const [subject, setSubject] = useState('Your event registration update');
   const [body, setBody] = useState(
-    'Hi {{name}},\n\nThank you for registering. Your check-in QR ticket is attached below. We look forward to seeing you at the event.\n\n— The LeadFlow Team'
+    'Hi {{name}},\n\nYour QR ticket for LeadFlow Summit 2026 is below. Scan it at the door for a fast check-in.\n\n— The LeadFlow Team'
   );
   const [sending, setSending] = useState(false);
   const [activePreset, setActivePreset] = useState<string | null>(null);
@@ -110,11 +110,12 @@ export function BulkEmailDialog({
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
 
-    for (const lead of selectedLeads) {
-      const html = bodyToHtml(body, lead);
-      const qrPayload = buildPayload(lead);
-
+    const sendOne = async (lead: Lead): Promise<boolean> => {
       try {
+        const html = bodyToHtml(body, lead);
+        const ticketUrl = getTicketUrl(lead);
+        const qrDataUrl = makeQrDataUrl(ticketUrl, 240);
+
         const { data: inserted } = await supabase
           .from('communications')
           .insert({
@@ -144,31 +145,41 @@ export function BulkEmailDialog({
               html,
               leadId: lead.id,
               leadName: lead.name,
-              qrPayload,
+              ticketUrl,
+              qrDataUrl,
+              communicationId: inserted?.id,
             }),
           }
         );
 
         if (response.ok) {
-          successCount++;
           if (inserted) {
             await supabase
               .from('communications')
               .update({ status: 'Delivered' })
               .eq('id', inserted.id);
           }
-        } else {
-          failCount++;
-          if (inserted) {
-            await supabase
-              .from('communications')
-              .update({ status: 'Failed' })
-              .eq('id', inserted.id);
-          }
+          onTicketSent(lead.id);
+          return true;
         }
+
+        if (inserted) {
+          await supabase
+            .from('communications')
+            .update({ status: 'Failed' })
+            .eq('id', inserted.id);
+        }
+        return false;
       } catch {
-        failCount++;
+        return false;
       }
+    };
+
+    for (let i = 0; i < selectedLeads.length; i += SEND_CONCURRENCY) {
+      const batch = selectedLeads.slice(i, i + SEND_CONCURRENCY);
+      const outcomes = await Promise.all(batch.map(sendOne));
+      successCount += outcomes.filter(Boolean).length;
+      failCount += outcomes.length - outcomes.filter(Boolean).length;
     }
 
     setSending(false);
@@ -176,7 +187,7 @@ export function BulkEmailDialog({
     onOpenChange(false);
 
     if (failCount === 0) {
-      toast.success(`Sent ${successCount} emails successfully`);
+      toast.success(`Sent ${successCount} ticket email${successCount === 1 ? '' : 's'}`);
     } else {
       toast.error(`${successCount} sent, ${failCount} failed`);
     }
@@ -191,7 +202,8 @@ export function BulkEmailDialog({
             Bulk email dispatch
           </DialogTitle>
           <DialogDescription>
-            Send an email with QR ticket to {selectedLeads.length} selected{' '}
+            Send a personalized email with an embedded QR ticket to{' '}
+            {selectedLeads.length} selected{' '}
             {selectedLeads.length === 1 ? 'lead' : 'leads'}. Use{' '}
             <code className="rounded bg-muted px-1 text-xs">{'{{name}}'}</code>{' '}
             for personalization.
@@ -199,7 +211,6 @@ export function BulkEmailDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Presets */}
           <div className="space-y-2">
             <Label className="flex items-center gap-1.5 text-xs">
               <FileText className="h-3.5 w-3.5" />
@@ -247,6 +258,11 @@ export function BulkEmailDialog({
             />
           </div>
 
+          <div className="rounded-lg border border-info/30 bg-info/5 p-3 text-xs text-muted-foreground">
+            Each email includes a scannable QR code and a direct “View ticket”
+            link. The QR contains only an opaque ticket ID.
+          </div>
+
           <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               Recipients ({selectedLeads.length})
@@ -261,7 +277,7 @@ export function BulkEmailDialog({
                 </span>
               ))}
               {selectedLeads.length > 8 && (
-                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground">
+                <span className="rounded-full bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground">
                   +{selectedLeads.length - 8} more
                 </span>
               )}
@@ -280,7 +296,7 @@ export function BulkEmailDialog({
           </Button>
           <Button
             type="button"
-            onClick={handleSend}
+            onClick={() => void handleSend()}
             disabled={selectedLeads.length === 0 || sending}
           >
             {sending ? (

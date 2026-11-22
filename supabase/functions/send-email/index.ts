@@ -12,11 +12,74 @@ interface SendEmailRequest {
   html: string;
   leadId: string;
   leadName: string;
+  ticketUrl?: string;
+  qrDataUrl?: string;
   qrPayload?: string;
+  communicationId?: string;
 }
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const EMAIL_FROM = Deno.env.get("EMAIL_FROM") || "LeadFlow <noreply@leadflow.app>";
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildTicketEmail(request: SendEmailRequest): string {
+  const { html, qrDataUrl, ticketUrl, qrPayload, subject } = request;
+  const destination = ticketUrl || qrPayload || "";
+
+  const qrBlock = qrDataUrl
+    ? `<div style="margin:28px 0;text-align:center;">
+         <div style="display:inline-block;background:#ffffff;padding:14px;border:1px solid #e2e8f0;border-radius:16px;">
+           <img src="${qrDataUrl}" alt="QR check-in ticket" width="200" height="200" style="display:block;width:200px;height:200px;" />
+         </div>
+         <p style="margin:12px 0 0;font:500 14px/1.4 Arial,sans-serif;color:#0f172a;">Show this code at check-in</p>
+       </div>`
+    : "";
+
+  const linkBlock = destination
+    ? `<div style="margin:24px 0;text-align:center;">
+         <a href="${escapeHtml(destination)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font:600 14px/1 Arial,sans-serif;">View my ticket</a>
+         <p style="margin:12px 0 0;word-break:break-all;font:12px/1.5 Arial,sans-serif;color:#64748b;">${escapeHtml(destination)}</p>
+       </div>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${escapeHtml(subject)}</title>
+  </head>
+  <body style="margin:0;background:#f8fafc;padding:24px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;">
+      <tr>
+        <td style="background:#0f172a;padding:22px 28px;border-radius:17px 17px 0 0;">
+          <p style="margin:0;font:600 18px/1.2 Arial,sans-serif;color:#ffffff;">LeadFlow Summit 2026</p>
+          <p style="margin:6px 0 0;font:12px/1.4 Arial,sans-serif;color:#94a3b8;">Your event ticket is ready</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:28px;">
+          <div style="font:15px/1.7 Arial,sans-serif;color:#334155;">${html}</div>
+          ${qrBlock}
+          ${linkBlock}
+          <p style="margin:28px 0 0;font:12px/1.5 Arial,sans-serif;color:#94a3b8;text-align:center;">
+            Keep this email handy. Your QR ticket works on any phone screen.
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -25,7 +88,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body: SendEmailRequest = await req.json();
-    const { to, subject, html, leadId, leadName, qrPayload } = body;
+    const { to, subject, html, leadId, leadName, communicationId } = body;
 
     if (!to || !subject || !html) {
       return new Response(
@@ -35,11 +98,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+    const emailHtml = buildTicketEmail(body);
 
     if (!RESEND_API_KEY) {
-      // No API key configured — simulate successful send for demo purposes
-      // Still log the communication in the database
-      await logCommunication(leadId, leadName, subject, "Delivered");
+      // Demo mode: no provider key configured, but log the same outcome.
+      await recordCommunication(communicationId, leadId, leadName, subject, "Delivered");
       return new Response(
         JSON.stringify({
           success: true,
@@ -57,18 +120,16 @@ Deno.serve(async (req: Request) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "LeadFlow <noreply@leadflow.app>",
+        from: EMAIL_FROM,
         to: [to],
         subject,
-        html: qrPayload
-          ? `${html}<br/><br/><p style="font-family:monospace;background:#f4f4f4;padding:12px;border-radius:8px;font-size:12px;word-break:break-all;">${qrPayload}</p>`
-          : html,
+        html: emailHtml,
       }),
     });
 
     if (!emailResponse.ok) {
       const errorText = await emailResponse.text();
-      await logCommunication(leadId, leadName, subject, "Failed");
+      await recordCommunication(communicationId, leadId, leadName, subject, "Failed");
       return new Response(
         JSON.stringify({ error: `Resend API error: ${errorText}` }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -76,7 +137,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const emailData = await emailResponse.json();
-    await logCommunication(leadId, leadName, subject, "Delivered");
+    await recordCommunication(communicationId, leadId, leadName, subject, "Delivered");
 
     return new Response(
       JSON.stringify({ success: true, id: emailData.id, simulated: false }),
@@ -84,23 +145,33 @@ Deno.serve(async (req: Request) => {
     );
   } catch (err) {
     return new Response(
-      JSON.stringify({ error: err.message }),
+      JSON.stringify({ error: (err as Error).message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
 });
 
-async function logCommunication(
+async function recordCommunication(
+  communicationId: string | undefined,
   leadId: string,
   leadName: string,
   subject: string,
   status: string
 ) {
-  const supabaseUrl = SUPABASE_URL;
-  const serviceKey = SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) return;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return;
 
-  const supabase = createClient(supabaseUrl, serviceKey);
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+  if (communicationId) {
+    const { data, error } = await supabase
+      .from("communications")
+      .update({ status })
+      .eq("id", communicationId)
+      .select("id");
+
+    if (!error && data && data.length > 0) return;
+  }
+
   await supabase.from("communications").insert({
     lead_id: leadId,
     lead_name: leadName,

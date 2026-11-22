@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ScanLine,
   CheckCircle2,
@@ -13,11 +13,17 @@ import {
   Calendar,
   Users,
   Clock,
+  Search,
+  Zap,
+  ZapOff,
+  UserSearch,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/status-badge';
 import { supabase } from '@/lib/supabase-client';
+import { extractLeadIdFromQr } from '@/lib/ticket';
 import type { Lead } from '@/lib/types';
 import Link from 'next/link';
 
@@ -63,19 +69,50 @@ function playBeep(success: boolean) {
   }
 }
 
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
 export default function ScanPage() {
   const scannerRef = useRef<Html5QrcodeType | null>(null);
+  const startCameraRef = useRef<() => void>(() => {});
+  const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scanLockRef = useRef(false);
   const [result, setResult] = useState<ScanResult>({ status: 'idle' });
   const [cameraStarted, setCameraStarted] = useState(false);
+  const [autoResume, setAutoResume] = useState(true);
+  const autoResumeRef = useRef(autoResume);
+  autoResumeRef.current = autoResume;
   const [recentScans, setRecentScans] = useState<RecentScan[]>([]);
   const [checkedInToday, setCheckedInToday] = useState(0);
+  const [manualQuery, setManualQuery] = useState('');
+  const [manualResults, setManualResults] = useState<Lead[]>([]);
+  const [manualSearching, setManualSearching] = useState(false);
   const containerId = 'qr-reader';
+
+  const clearResumeTimer = useCallback(() => {
+    if (resumeTimerRef.current) {
+      clearTimeout(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
+  }, []);
+
+  const disposeScanner = useCallback(async (scanner: Html5QrcodeType) => {
+    try {
+      await scanner.stop();
+      await scanner.clear();
+    } catch {
+      // scanner may already be stopped
+    }
+  }, []);
 
   const fetchCheckedInCount = useCallback(async () => {
     const { count } = await supabase
       .from('leads')
       .select('*', { count: 'exact', head: true })
-      .eq('status', 'Attended');
+      .gte('checked_in_at', startOfToday());
     setCheckedInToday(count ?? 0);
   }, []);
 
@@ -83,111 +120,130 @@ export default function ScanPage() {
     fetchCheckedInCount();
   }, [fetchCheckedInCount]);
 
+  const scheduleResume = useCallback(() => {
+    clearResumeTimer();
+    if (!autoResumeRef.current) return;
+    resumeTimerRef.current = setTimeout(() => {
+      startCameraRef.current();
+    }, 1500);
+  }, [clearResumeTimer]);
+
+  const processLeadId = useCallback(async (leadId: string) => {
+    const { data: lead, error } = await supabase
+      .from('leads')
+      .select('*')
+      .eq('id', leadId)
+      .maybeSingle();
+
+    if (error || !lead) {
+      setResult({ status: 'error', message: 'Lead not found in database' });
+      playBeep(false);
+      return;
+    }
+
+    const typedLead = lead as Lead;
+    const time = new Date().toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+
+    if (typedLead.status === 'Attended') {
+      setResult({
+        status: 'success',
+        lead: typedLead,
+        message: 'Already checked in',
+      });
+      playBeep(true);
+      setRecentScans((prev) => [
+        {
+          id: typedLead.id,
+          name: typedLead.name,
+          company: typedLead.company,
+          time,
+          alreadyCheckedIn: true,
+        },
+        ...prev.slice(0, 9),
+      ]);
+      return;
+    }
+
+    const checkedInAt = new Date().toISOString();
+    const { error: updateError } = await supabase
+      .from('leads')
+      .update({ status: 'Attended', checked_in_at: checkedInAt })
+      .eq('id', leadId);
+
+    if (updateError) {
+      setResult({ status: 'error', message: 'Failed to update status' });
+      playBeep(false);
+      return;
+    }
+
+    setResult({
+      status: 'success',
+      lead: { ...typedLead, status: 'Attended', checked_in_at: checkedInAt },
+      message: 'Checked in successfully',
+    });
+    playBeep(true);
+    setCheckedInToday((prev) => prev + 1);
+    setRecentScans((prev) => [
+      {
+        id: typedLead.id,
+        name: typedLead.name,
+        company: typedLead.company,
+        time,
+        alreadyCheckedIn: false,
+      },
+      ...prev.slice(0, 9),
+    ]);
+  }, []);
+
   const handleScanSuccess = useCallback(
     async (decodedText: string) => {
-      try {
-        const url = new URL(decodedText);
-        const leadId = url.searchParams.get('id');
-        if (!leadId) {
-          setResult({
-            status: 'error',
-            message: 'Invalid QR code: no lead ID found',
-          });
-          playBeep(false);
-          return;
-        }
-
-        const { data: lead, error } = await supabase
-          .from('leads')
-          .select('*')
-          .eq('id', leadId)
-          .maybeSingle();
-
-        if (error || !lead) {
-          setResult({ status: 'error', message: 'Lead not found in database' });
-          playBeep(false);
-          return;
-        }
-
-        const typedLead = lead as Lead;
-
-        if (typedLead.status === 'Attended') {
-          setResult({
-            status: 'success',
-            lead: typedLead,
-            message: 'Already checked in',
-          });
-          playBeep(true);
-          setRecentScans((prev) => [
-            {
-              id: typedLead.id,
-              name: typedLead.name,
-              company: typedLead.company,
-              time: new Date().toLocaleTimeString('en-US', {
-                hour: 'numeric',
-                minute: '2-digit',
-              }),
-              alreadyCheckedIn: true,
-            },
-            ...prev.slice(0, 9),
-          ]);
-          return;
-        }
-
-        const { error: updateError } = await supabase
-          .from('leads')
-          .update({ status: 'Attended' })
-          .eq('id', leadId);
-
-        if (updateError) {
-          setResult({ status: 'error', message: 'Failed to update status' });
-          playBeep(false);
-          return;
-        }
-
+      const leadId = extractLeadIdFromQr(decodedText);
+      if (!leadId) {
         setResult({
-          status: 'success',
-          lead: { ...typedLead, status: 'Attended' },
-          message: 'Checked in successfully',
+          status: 'error',
+          message: 'Invalid QR code: no lead ID found',
         });
-        playBeep(true);
-        setCheckedInToday((prev) => prev + 1);
-        setRecentScans((prev) => [
-          {
-            id: typedLead.id,
-            name: typedLead.name,
-            company: typedLead.company,
-            time: new Date().toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-            }),
-            alreadyCheckedIn: false,
-          },
-          ...prev.slice(0, 9),
-        ]);
-      } catch {
-        setResult({ status: 'error', message: 'Invalid QR code format' });
         playBeep(false);
+        scheduleResume();
+        return;
       }
+      await processLeadId(leadId);
+      scheduleResume();
     },
-    []
+    [processLeadId, scheduleResume]
   );
 
   const startCamera = useCallback(async () => {
+    clearResumeTimer();
+    const previousScanner = scannerRef.current;
+    if (previousScanner) {
+      await disposeScanner(previousScanner);
+      scannerRef.current = null;
+    }
     setResult({ status: 'scanning' });
     try {
       const { Html5Qrcode } = await import('html5-qrcode');
       const scanner = new Html5Qrcode(containerId);
-      scannerRef.current = scanner;
+      scanLockRef.current = false;
       await scanner.start(
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 250, height: 250 } },
         (decodedText) => {
-          scanner.stop();
-          handleScanSuccess(decodedText);
+          if (scanLockRef.current) return;
+          scanLockRef.current = true;
+          setCameraStarted(false);
+          void (async () => {
+            await disposeScanner(scanner);
+            if (scannerRef.current === scanner) scannerRef.current = null;
+            await handleScanSuccess(decodedText);
+          })();
         },
         () => {}
       );
+      scannerRef.current = scanner;
       setCameraStarted(true);
     } catch (err) {
       setResult({
@@ -195,34 +251,64 @@ export default function ScanPage() {
         message: `Camera access failed: ${(err as Error).message}`,
       });
     }
-  }, [handleScanSuccess]);
+  }, [clearResumeTimer, disposeScanner, handleScanSuccess]);
+
+  startCameraRef.current = () => {
+    void startCamera();
+  };
 
   const stopCamera = useCallback(async () => {
+    clearResumeTimer();
     if (scannerRef.current) {
-      try {
-        await scannerRef.current.stop();
-        await scannerRef.current.clear();
-      } catch {
-        // ignore
-      }
+      await disposeScanner(scannerRef.current);
       scannerRef.current = null;
     }
     setCameraStarted(false);
-  }, []);
+  }, [clearResumeTimer, disposeScanner]);
 
   const handleRescan = useCallback(async () => {
     await stopCamera();
     setResult({ status: 'idle' });
-    setTimeout(() => startCamera(), 100);
-  }, [stopCamera, startCamera]);
+    setTimeout(() => startCameraRef.current(), 100);
+  }, [stopCamera]);
+
+  const handleManualSearch = useCallback(async (e?: FormEvent) => {
+    e?.preventDefault();
+    const query = manualQuery.trim();
+    if (query.length < 2) {
+      setManualResults([]);
+      return;
+    }
+    setManualSearching(true);
+    const safe = query.replace(/[%(),]/g, ' ');
+    const { data } = await supabase
+      .from('leads')
+      .select('*')
+      .or(
+        `name.ilike.%${safe}%,email.ilike.%${safe}%,company.ilike.%${safe}%`
+      )
+      .limit(8);
+    setManualResults((data as Lead[]) ?? []);
+    setManualSearching(false);
+  }, [manualQuery]);
+
+  const handleManualCheckIn = useCallback(
+    async (leadId: string) => {
+      await stopCamera();
+      setResult({ status: 'scanning' });
+      await processLeadId(leadId);
+    },
+    [processLeadId, stopCamera]
+  );
 
   useEffect(() => {
     return () => {
-      if (scannerRef.current) {
-        scannerRef.current.stop().then(() => scannerRef.current?.clear()).catch(() => {});
-      }
+      clearResumeTimer();
+      if (scannerRef.current) void disposeScanner(scannerRef.current);
     };
-  }, []);
+  }, [clearResumeTimer, disposeScanner]);
+
+  const showCamera = cameraStarted || result.status === 'scanning';
 
   return (
     <div className="relative min-h-screen bg-background">
@@ -249,7 +335,6 @@ export default function ScanPage() {
       </header>
 
       <main className="mx-auto max-w-2xl space-y-6 px-4 py-6">
-        {/* Stats bar */}
         <div className="grid grid-cols-2 gap-4">
           <Card className="border-border/60 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
             <CardContent className="flex items-center gap-3 p-4">
@@ -260,7 +345,7 @@ export default function ScanPage() {
                 <p className="text-2xl font-semibold tabular-nums">
                   {checkedInToday}
                 </p>
-                <p className="text-xs text-muted-foreground">Checked in</p>
+                <p className="text-xs text-muted-foreground">Checked in today</p>
               </div>
             </CardContent>
           </Card>
@@ -291,37 +376,57 @@ export default function ScanPage() {
               <div className="space-y-2">
                 <h2 className="text-xl font-semibold">Ready to scan</h2>
                 <p className="max-w-sm text-sm text-muted-foreground">
-                  Tap the button below to activate your device camera. Point it
-                  at a printed QR ticket to instantly check in a lead.
+                  Tap below to activate the camera. After each scan the camera
+                  restarts automatically so the next attendee is ready.
                 </p>
               </div>
-              <Button size="lg" onClick={startCamera} className="w-full max-w-xs">
+              <Button size="lg" onClick={() => void startCamera()} className="w-full max-w-xs">
                 <Camera className="mr-2 h-5 w-5" />
                 Start scanning
               </Button>
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoResume}
+                  onChange={(e) => setAutoResume(e.target.checked)}
+                  className="h-4 w-4 rounded border-border accent-foreground"
+                />
+                Auto-restart after each scan
+              </label>
             </CardContent>
           </Card>
         )}
 
-        {(result.status === 'scanning' ||
-          cameraStarted) &&
-          result.status !== 'success' &&
-          result.status !== 'error' && (
-            <Card className="border-border/60 shadow-sm">
-              <CardContent className="flex flex-col items-center gap-4 p-6">
-                <div className="w-full overflow-hidden rounded-xl">
-                  <div id={containerId} className="w-full" />
-                </div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Scanning for QR codes...
-                </div>
-                <Button variant="outline" onClick={stopCamera}>
+        {showCamera && result.status !== 'success' && result.status !== 'error' && (
+          <Card className="border-border/60 shadow-sm">
+            <CardContent className="flex flex-col items-center gap-4 p-6">
+              <div className="w-full overflow-hidden rounded-xl">
+                <div id={containerId} className="w-full" />
+              </div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Scanning for QR codes...
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setAutoResume((prev) => !prev)}
+                >
+                  {autoResume ? (
+                    <Zap className="mr-1.5 h-4 w-4 text-success" />
+                  ) : (
+                    <ZapOff className="mr-1.5 h-4 w-4 text-muted-foreground" />
+                  )}
+                  Auto {autoResume ? 'on' : 'off'}
+                </Button>
+                <Button variant="outline" onClick={() => void stopCamera()}>
                   Cancel
                 </Button>
-              </CardContent>
-            </Card>
-          )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {result.status === 'success' && result.lead && (
           <Card className="border-success/40 shadow-sm animate-scale-in">
@@ -335,7 +440,9 @@ export default function ScanPage() {
                     {result.message}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Lead status updated to Attended
+                    {autoResume
+                      ? 'Camera restarts in a moment for the next attendee'
+                      : 'Lead status updated to Attended'}
                   </p>
                 </div>
               </div>
@@ -365,15 +472,16 @@ export default function ScanPage() {
                   </div>
                   <div className="flex items-center gap-2 text-muted-foreground">
                     <Calendar className="h-4 w-4" />
-                    {new Date(result.lead.created_at).toLocaleDateString(
-                      'en-US',
-                      { month: 'short', day: 'numeric', year: 'numeric' }
-                    )}
+                    {new Date(result.lead.created_at).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}
                   </div>
                 </div>
               </div>
 
-              <Button className="mt-4 w-full" onClick={handleRescan}>
+              <Button className="mt-4 w-full" onClick={() => void handleRescan()}>
                 <ScanLine className="mr-2 h-4 w-4" />
                 Scan next ticket
               </Button>
@@ -393,7 +501,7 @@ export default function ScanPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground">{result.message}</p>
               </div>
-              <Button onClick={handleRescan}>
+              <Button onClick={() => void handleRescan()}>
                 <ScanLine className="mr-2 h-4 w-4" />
                 Try again
               </Button>
@@ -401,7 +509,60 @@ export default function ScanPage() {
           </Card>
         )}
 
-        {/* Recent scans */}
+        <Card className="border-border/60 shadow-sm">
+          <CardContent className="space-y-3 p-4">
+            <div className="flex items-center gap-2">
+              <UserSearch className="h-4 w-4 text-muted-foreground" />
+              <p className="text-sm font-medium">Manual lookup</p>
+              <span className="ml-auto text-[11px] text-muted-foreground">
+                For forgotten tickets
+              </span>
+            </div>
+            <form onSubmit={(e) => void handleManualSearch(e)} className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={manualQuery}
+                  onChange={(e) => setManualQuery(e.target.value)}
+                  placeholder="Name, email, or company..."
+                  className="pl-9"
+                />
+              </div>
+              <Button type="submit" variant="outline" disabled={manualSearching}>
+                {manualSearching ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Search className="h-4 w-4" />
+                )}
+              </Button>
+            </form>
+            {manualResults.length > 0 && (
+              <div className="space-y-1">
+                {manualResults.map((lead) => (
+                  <div
+                    key={lead.id}
+                    className="flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{lead.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {lead.company} · {lead.email}
+                      </p>
+                    </div>
+                    <StatusBadge status={lead.status} />
+                    <Button
+                      size="sm"
+                      onClick={() => void handleManualCheckIn(lead.id)}
+                    >
+                      Check in
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {recentScans.length > 0 && (
           <Card className="border-border/60 shadow-sm">
             <CardContent className="p-4">

@@ -10,6 +10,13 @@ export interface Lead {
   status: LeadStatus;
   qr_generated: boolean;
   created_at: string;
+  /** Set when a QR ticket is generated or emailed. Optional for existing rows. */
+  qr_generated_at?: string | null;
+  /** Set when the attendee is checked in at the door. */
+  checked_in_at?: string | null;
+  /** Post-event follow-up context. */
+  follow_up_note?: string | null;
+  follow_up_date?: string | null;
 }
 
 export interface CommunicationLogEntry {

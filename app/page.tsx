@@ -1,7 +1,14 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { Workflow, Zap, ScanLine, LayoutDashboard, Table2, Mail } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  Workflow,
+  ScanLine,
+  LayoutDashboard,
+  Table2,
+  Mail,
+  ClipboardList,
+} from 'lucide-react';
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { StatsOverview } from '@/components/stats-overview';
@@ -12,13 +19,30 @@ import { BulkEmailDialog } from '@/components/bulk-email-dialog';
 import { CommunicationLog } from '@/components/communication-log';
 import { LeadDetailDrawer } from '@/components/lead-detail-drawer';
 import { AnalyticsCharts } from '@/components/analytics-charts';
+import { ActionCenter, type FocusFilter } from '@/components/action-center';
+import { CsvImportDialog } from '@/components/csv-import-dialog';
+import { FollowUpList } from '@/components/follow-up-list';
 import { useLeadStore } from '@/lib/use-lead-store';
-import { exportLeadsToCsv, parseLeadsCsv } from '@/lib/csv-utils';
+import { exportLeadsToCsv, type ParsedLeadRow } from '@/lib/csv-utils';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import type { Lead } from '@/lib/types';
 
-type Tab = 'overview' | 'leads' | 'communications';
+type Tab = 'overview' | 'leads' | 'communications' | 'followups';
+
+function dayKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function cumulative(values: number[]): number[] {
+  let total = 0;
+  return values.map((value) => {
+    total += value;
+    return total;
+  });
+}
 
 export default function Home() {
   const store = useLeadStore();
@@ -30,6 +54,9 @@ export default function Home() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [drawerLead, setDrawerLead] = useState<Lead | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvOpen, setCsvOpen] = useState(false);
+  const [focus, setFocus] = useState<FocusFilter | null>(null);
 
   const handleGenerateQr = (lead: Lead) => {
     setQrLead(lead);
@@ -51,35 +78,86 @@ export default function Home() {
     }
   };
 
+  const handleFocus = (nextFocus: FocusFilter) => {
+    setFocus(nextFocus);
+    setActiveTab('leads');
+  };
+
+  const handleClearFollowUp = async (leadId: string) => {
+    try {
+      await store.updateLead(leadId, {
+        follow_up_date: null,
+        follow_up_note: null,
+      });
+      toast.success('Follow-up completed');
+    } catch {
+      toast.error('Could not complete follow-up');
+    }
+  };
+
+  const handleUpdateFollowUp = async (
+    leadId: string,
+    note: string,
+    date: string | null
+  ) => {
+    try {
+      await store.updateLead(leadId, {
+        follow_up_note: note,
+        follow_up_date: date,
+      });
+      setDrawerLead((prev) =>
+        prev && prev.id === leadId
+          ? { ...prev, follow_up_note: note, follow_up_date: date }
+          : prev
+      );
+      toast.success('Follow-up saved');
+    } catch {
+      toast.error('Could not save follow-up');
+    }
+  };
+
   const selectedLeads = store.leads.filter((l) => selectedIds.includes(l.id));
 
   const sparkData = useMemo(() => {
-    const sorted = [...store.leads].sort(
-      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-    );
-    const byDay = new Map<string, number>();
-    for (const l of sorted) {
-      const d = new Date(l.created_at);
-      const key = `${d.getMonth()}-${d.getDate()}`;
-      byDay.set(key, (byDay.get(key) ?? 0) + 1);
-    }
-    const dailyCounts = Array.from(byDay.values());
-    const last7 = dailyCounts.slice(-7);
-    while (last7.length < 7) last7.unshift(0);
-
-    let cum = 0;
-    const cumulative = last7.map((c) => {
-      cum += c;
-      return cum;
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - (6 - i));
+      return d;
     });
+    const keyToIndex = new Map(days.map((d, i) => [dayKey(d), i]));
+    const created = Array<number>(7).fill(0);
+    const qrCodes = Array<number>(7).fill(0);
+    const emails = Array<number>(7).fill(0);
+    const attended = Array<number>(7).fill(0);
+
+    const addByDate = (buckets: number[], value: string | null | undefined) => {
+      if (!value) return;
+      const index = keyToIndex.get(dayKey(new Date(value)));
+      if (index != null) buckets[index] += 1;
+    };
+
+    for (const lead of store.leads) {
+      addByDate(created, lead.created_at);
+      addByDate(qrCodes, lead.qr_generated_at || (lead.qr_generated ? lead.created_at : null));
+      addByDate(attended, lead.checked_in_at);
+    }
+    for (const log of store.logs) {
+      if (log.status === 'Delivered') addByDate(emails, log.sent_at);
+    }
+
+    const totalCreated = cumulative(created);
+    const totalAttended = cumulative(attended);
 
     return {
-      total: cumulative,
-      qrCodes: last7.map((_, i) => Math.floor(cumulative[i] * 0.6)),
-      emailsSent: last7.map((_, i) => Math.floor(cumulative[i] * 0.4)),
-      conversion: last7.map((_, i) => Math.floor((cumulative[i] / Math.max(cum, 1)) * 100)),
+      total: totalCreated,
+      qrCodes: cumulative(qrCodes),
+      emailsSent: cumulative(emails),
+      conversion: totalCreated.map((value, i) =>
+        value > 0 ? Math.round((totalAttended[i] / value) * 100) : 0
+      ),
     };
-  }, [store.leads]);
+  }, [store.leads, store.logs]);
 
   const handleExportCsv = () => {
     if (store.leads.length === 0) {
@@ -91,30 +169,35 @@ export default function Home() {
   };
 
   const handleImportCsv = (file: File) => {
-    parseLeadsCsv(file, async (rows, errors) => {
-      if (errors.length > 0) {
-        toast.error(`${errors.length} row(s) had errors`, {
-          description: errors.slice(0, 3).join('\n'),
-        });
-      }
-      if (rows.length === 0) {
-        toast.error('No valid rows found in CSV');
-        return;
-      }
-      const count = await store.importLeads(rows);
-      toast.success(`Imported ${count} new lead${count === 1 ? '' : 's'}`);
-    });
+    setCsvFile(file);
+    setCsvOpen(true);
+  };
+
+  const handleCsvImport = (rows: ParsedLeadRow[]) => store.importLeads(rows);
+
+  const handleCsvImported = (count: number, skipped: number) => {
+    if (count === 0) {
+      toast.error('No new leads were imported');
+    } else {
+      toast.success(
+        `Imported ${count} new lead${count === 1 ? '' : 's'}`,
+        skipped > 0
+          ? { description: `${skipped} duplicate or invalid row(s) skipped` }
+          : undefined
+      );
+    }
+    setCsvFile(null);
   };
 
   const tabs: { id: Tab; label: string; icon: typeof LayoutDashboard }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'leads', label: 'Leads', icon: Table2 },
     { id: 'communications', label: 'Communications', icon: Mail },
+    { id: 'followups', label: 'Follow-ups', icon: ClipboardList },
   ];
 
   return (
     <div className="relative min-h-screen bg-background">
-      {/* Decorative background */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute -top-40 left-1/2 h-96 w-[800px] -translate-x-1/2 rounded-full bg-info/5 blur-3xl" />
         <div className="absolute top-1/2 -right-40 h-64 w-64 rounded-full bg-success/5 blur-3xl" />
@@ -156,7 +239,6 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        {/* Tabs */}
         <div className="mb-6 flex items-center gap-1 rounded-xl bg-muted/40 p-1 w-fit">
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -178,7 +260,6 @@ export default function Home() {
           })}
         </div>
 
-        {/* Overview tab */}
         {activeTab === 'overview' && (
           <div className="space-y-6 animate-fade-in">
             <StatsOverview stats={store.stats} sparkData={sparkData} />
@@ -193,12 +274,7 @@ export default function Home() {
                     </p>
                   </div>
                   {store.loading ? (
-                    <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" />
-                        Loading leads...
-                      </div>
-                    </div>
+                    <LoadingLeads />
                   ) : (
                     <LeadTable
                       leads={store.leads}
@@ -212,11 +288,20 @@ export default function Home() {
                       onImportCsv={handleImportCsv}
                       onRowClick={handleRowClick}
                       logs={store.logs}
+                      focus={focus}
+                      onClearFocus={() => setFocus(null)}
                     />
                   )}
                 </div>
               </div>
-              <div className="lg:col-span-1">
+              <div className="space-y-6 lg:col-span-1">
+                <ActionCenter
+                  leads={store.leads}
+                  logs={store.logs}
+                  onFocus={handleFocus}
+                  onOpenLead={handleRowClick}
+                  onClearFollowUp={(id) => void handleClearFollowUp(id)}
+                />
                 <CommunicationLog
                   logs={store.logs}
                   dispatches={store.dispatches}
@@ -227,7 +312,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* Leads tab */}
         {activeTab === 'leads' && (
           <div className="animate-fade-in">
             <div className="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
@@ -235,16 +319,11 @@ export default function Home() {
                 <h3 className="text-lg font-semibold">Lead Management</h3>
                 <p className="text-sm text-muted-foreground">
                   Click a row for details. Click a status badge to advance it.
-                  Select rows to send bulk emails.
+                  Select rows to send ticket emails.
                 </p>
               </div>
               {store.loading ? (
-                <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">
-                  <div className="flex items-center gap-2">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" />
-                    Loading leads...
-                  </div>
-                </div>
+                <LoadingLeads />
               ) : (
                 <LeadTable
                   leads={store.leads}
@@ -258,13 +337,14 @@ export default function Home() {
                   onImportCsv={handleImportCsv}
                   onRowClick={handleRowClick}
                   logs={store.logs}
+                  focus={focus}
+                  onClearFocus={() => setFocus(null)}
                 />
               )}
             </div>
           </div>
         )}
 
-        {/* Communications tab */}
         {activeTab === 'communications' && (
           <div className="animate-fade-in">
             <div className="max-w-2xl">
@@ -274,6 +354,22 @@ export default function Home() {
                 leads={store.leads}
               />
             </div>
+          </div>
+        )}
+
+        {activeTab === 'followups' && (
+          <div className="max-w-3xl animate-fade-in">
+            <div className="mb-5">
+              <h3 className="text-lg font-semibold">Post-event follow-ups</h3>
+              <p className="text-sm text-muted-foreground">
+                Notes and due dates captured while talking to leads at the event.
+              </p>
+            </div>
+            <FollowUpList
+              leads={store.leads}
+              onOpenLead={handleRowClick}
+              onClearFollowUp={(id) => void handleClearFollowUp(id)}
+            />
           </div>
         )}
       </main>
@@ -293,9 +389,8 @@ export default function Home() {
         open={bulkOpen}
         onOpenChange={setBulkOpen}
         selectedLeads={selectedLeads}
-        onSent={() => {
-          setSelectedIds([]);
-        }}
+        onSent={() => setSelectedIds([])}
+        onTicketSent={(id) => void store.markQrGenerated(id)}
       />
       <LeadDetailDrawer
         lead={drawerLead}
@@ -305,8 +400,28 @@ export default function Home() {
         onCycleStatus={store.cycleStatus}
         onSetStatus={store.setStatus}
         onGenerateQr={handleGenerateQr}
-        onDeleteLead={handleDeleteLead}
+        onDeleteLead={(id) => void handleDeleteLead(id)}
+        onUpdateFollowUp={handleUpdateFollowUp}
       />
+      <CsvImportDialog
+        open={csvOpen}
+        onOpenChange={setCsvOpen}
+        file={csvFile}
+        leads={store.leads}
+        onImport={handleCsvImport}
+        onImported={handleCsvImported}
+      />
+    </div>
+  );
+}
+
+function LoadingLeads() {
+  return (
+    <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">
+      <div className="flex items-center gap-2">
+        <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" />
+        Loading leads...
+      </div>
     </div>
   );
 }
